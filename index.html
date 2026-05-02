@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Event Tracker</title>
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    
+    <!-- App Icon (Calendar Style) -->
+    <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2220%22 fill=%22%23ef4444%22/><text y=%22.8em%22 x=%22.15em%22 font-size=%2260%22 fill=%22white%22 font-weight=%22900%22>📅</text></svg>">
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap');
+        
+        body { 
+            background: radial-gradient(circle at top right, #450a0a, #000000);
+            background-attachment: fixed;
+            font-family: 'Inter', sans-serif; 
+            -webkit-tap-highlight-color: transparent; 
+            color: #ffffff;
+            min-height: 100vh;
+        }
+
+        .liquid-glass { 
+            background: rgba(255, 255, 255, 0.02); 
+            backdrop-filter: blur(30px);
+            -webkit-backdrop-filter: blur(30px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
+            border-radius: 40px;
+        }
+
+        .input-glass { 
+            background: rgba(255, 255, 255, 0.05); 
+            border: 1px solid rgba(255, 255, 255, 0.1); 
+            color: white; 
+            border-radius: 15px; 
+            outline: none;
+        }
+
+        .event-card {
+            background: linear-gradient(145deg, rgba(255,255,255,0.05) 0%, rgba(255,255,255,0.01) 100%);
+            border-left: 4px solid #ef4444;
+            transition: transform 0.2s;
+        }
+
+        .event-card:active { transform: scale(0.98); }
+
+        .btn-action {
+            background: #ef4444;
+            color: white;
+            font-weight: 900;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+    </style>
+</head>
+<body class="p-4 pt-12">
+    <div class="max-w-md mx-auto">
+        <div class="liquid-glass p-7 flex flex-col min-h-[85vh]">
+            
+            <!-- Header -->
+            <div class="flex items-center justify-between mb-8">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 bg-red-600 rounded-xl flex items-center justify-center text-xl shadow-lg shadow-red-900/40">📅</div>
+                    <h1 class="text-xl font-black uppercase tracking-tighter italic">Event Tracker</h1>
+                </div>
+            </div>
+
+            <!-- Add Event Form -->
+            <form id="event-form" class="space-y-4 mb-10 bg-white/5 p-5 rounded-3xl border border-white/5">
+                <p class="text-[10px] font-black text-red-500 uppercase tracking-widest ml-1">New Production Entry</p>
+                <input type="text" id="event-title" placeholder="Project Name (e.g. Shoot with Behindwoods)" class="input-glass w-full p-4 text-sm" required>
+                
+                <div class="flex gap-2">
+                    <input type="date" id="event-date" class="input-glass flex-1 p-4 text-sm" required>
+                    <select id="event-type" class="input-glass p-4 text-sm bg-slate-900">
+                        <option value="Shoot">🎥 Shoot</option>
+                        <option value="Edit">✂️ Edit</option>
+                        <option value="Review">👀 Review</option>
+                        <option value="Delivery">🚀 Delivery</option>
+                    </select>
+                </div>
+                
+                <button type="submit" class="btn-action w-full py-4 rounded-2xl text-[10px] shadow-lg shadow-red-600/20">Add to Timeline</button>
+            </form>
+
+            <!-- Upcoming Events -->
+            <div class="flex-1 overflow-hidden flex flex-col">
+                <h3 class="text-[10px] font-black text-slate-500 uppercase tracking-[0.3em] ml-1 mb-4">Production Timeline</h3>
+                <div id="event-list" class="space-y-4 overflow-y-auto pr-2">
+                    <!-- Events will appear here -->
+                </div>
+            </div>
+
+            <button onclick="clearEvents()" class="mt-8 w-full text-[9px] text-slate-700 tracking-[0.5em] uppercase font-bold">Clear Timeline</button>
+        </div>
+    </div>
+
+    <script>
+        const KEY = 'et_production_v1';
+        let events = JSON.parse(localStorage.getItem(KEY)) || [];
+
+        function updateUI() {
+            const list = document.getElementById('event-list');
+            list.innerHTML = '';
+
+            // Sort events by date
+            events.sort((a, b) => new Date(a.date) - new Date(b.date));
+
+            if (events.length === 0) {
+                list.innerHTML = '<p class="text-center text-slate-600 text-xs mt-10 italic">No events scheduled</p>';
+            }
+
+            events.forEach((ev, idx) => {
+                const eventDate = new Date(ev.date);
+                const formattedDate = eventDate.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', weekday: 'short' });
+                
+                // Highlight if event is today
+                const isToday = new Date().toDateString() === eventDate.toDateString();
+
+                list.innerHTML += `
+                    <div class="event-card p-5 rounded-2xl flex justify-between items-center ${isToday ? 'border-l-white bg-white/10' : ''}">
+                        <div>
+                            <div class="text-[10px] font-black ${isToday ? 'text-white' : 'text-red-500'} uppercase mb-1">${ev.type} ${isToday ? '• TODAY' : ''}</div>
+                            <div class="text-sm font-bold text-white tracking-tight">${ev.title}</div>
+                            <div class="text-[10px] text-slate-500 font-bold mt-1 uppercase">${formattedDate}</div>
+                        </div>
+                        <button onclick="removeEvent(${idx})" class="text-slate-700 hover:text-red-500 transition-colors p-2 text-lg">✕</button>
+                    </div>
+                `;
+            });
+
+            localStorage.setItem(KEY, JSON.stringify(events));
+        }
+
+        document.getElementById('event-form').onsubmit = (e) => {
+            e.preventDefault();
+            const title = document.getElementById('event-title').value;
+            const date = document.getElementById('event-date').value;
+            const type = document.getElementById('event-type').value;
+
+            events.push({ title, date, type });
+            e.target.reset();
+            updateUI();
+        };
+
+        function removeEvent(idx) {
+            events.splice(idx, 1);
+            updateUI();
+        }
+
+        function clearEvents() {
+            if(confirm("Clear all production events?")) {
+                events = [];
+                updateUI();
+            }
+        }
+
+        // Initialize UI
+        updateUI();
+    </script>
+</body>
+</html>
